@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.alexp.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.alexp.subsystems.Outtake;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@TeleOp(name = "PedroPathingTeleOp")
+@TeleOp(name = "PedroPathing")
 public class PedroPathingTeleOp extends OpMode {
     private Follower follower;
     private Intake intake;
