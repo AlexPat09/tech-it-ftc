@@ -12,6 +12,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
+@Deprecated
 public class MecanumDrive {
     private DcMotor frontLeftMotor, frontRightMotor, backLeftMotor, backRightMotor;
     private GoBildaPinpointDriver pinpoint;

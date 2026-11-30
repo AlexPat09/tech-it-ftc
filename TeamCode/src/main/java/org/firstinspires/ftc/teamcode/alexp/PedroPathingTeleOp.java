@@ -21,6 +21,7 @@ public class PedroPathingTeleOp extends OpMode {
     private Outtake outtake;
     private DcMotor intakeMotor;
     private DcMotor outtakeMotor;
+    private boolean inHoldMode = false;
 
     @Override
     public void init() {
@@ -29,24 +30,33 @@ public class PedroPathingTeleOp extends OpMode {
         intake = new Intake();
         outtake = new Outtake();
         intake.init(hardwareMap,telemetry);
+        outtake.init(hardwareMap,telemetry);
         follower = Constants.create(hardwareMap);
         follower.setPose(new Pose(0,0,0));
     }
 
     @Override
     public void loop() {
+        if (gamepad1.yWasPressed()) {
+            inHoldMode = !inHoldMode;
+        }
+
         DrivePowers powers = ManualDrive.fieldCentric(
                 -gamepad1.left_stick_y,
                 -gamepad1.left_stick_x,
                 -gamepad1.right_stick_x,
                 follower.pose().heading()
         );
-        intake.drive(gamepad1.left_bumper,gamepad1.right_bumper);
-        outtake.drive(gamepad1.aWasPressed(), gamepad1.dpad_up, gamepad1.dpad_down);
-
-        ManualDrive.driveOrHold(follower, powers);
+        if (inHoldMode) {
+            ManualDrive.driveOrHold(follower, powers);
+        } else {
+            follower.manual(powers);
+        }
         follower.update();
         Pose robotPose = follower.pose();
+
+        intake.drive(gamepad1.left_bumper,gamepad1.right_bumper);
+        outtake.drive(gamepad1.aWasPressed(), gamepad1.dpad_up, gamepad1.dpad_down);
 
         telemetry.addData("Robot X", robotPose.x());
         telemetry.addData("Robot Y", robotPose.y());

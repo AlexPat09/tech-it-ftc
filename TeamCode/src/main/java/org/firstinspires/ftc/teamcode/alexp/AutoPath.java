@@ -26,12 +26,12 @@ public class AutoPath extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(15, 15, 90);
-    private final Pose point1 = poseFactory.of(15, 30, 0);
-    private final Pose point2Start = poseFactory.of(15, 30, 0);
-    private final Pose point2 = poseFactory.of(30, 30, -90);
-    private final Pose point3Start = poseFactory.of(30, 30, -90);
-    private final Pose point3 = poseFactory.of(30, 15, 180);
-    private final Pose point4Start = poseFactory.of(30, 15, 180);
+    private final Pose point1 = poseFactory.of(15, 50, 0);
+    private final Pose point2Start = poseFactory.of(15, 50, 0);
+    private final Pose point2 = poseFactory.of(50, 50, -90);
+    private final Pose point3Start = poseFactory.of(50, 50, -90);
+    private final Pose point3 = poseFactory.of(50, 15, 180);
+    private final Pose point4Start = poseFactory.of(50, 15, 180);
     private final Pose point4 = poseFactory.of(15, 15, 90);
 
     // Autonomous routine

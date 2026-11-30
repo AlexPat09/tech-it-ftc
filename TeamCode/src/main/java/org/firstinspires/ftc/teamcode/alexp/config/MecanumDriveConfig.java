@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 //@Config
+@Deprecated
 public class MecanumDriveConfig {
 
     // Non-Tunable constants
