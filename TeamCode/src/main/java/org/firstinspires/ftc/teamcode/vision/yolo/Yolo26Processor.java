@@ -10,14 +10,19 @@ import org.firstinspires.ftc.robotcore.internal.camera.calibration.CameraCalibra
 import org.firstinspires.ftc.robotcore.internal.system.AppUtil;
 import org.firstinspires.ftc.vision.VisionProcessor;
 import org.opencv.core.Mat;
+import org.opencv.imgcodecs.Imgcodecs;
+import org.opencv.imgproc.Imgproc;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
@@ -48,8 +53,15 @@ public class Yolo26Processor implements VisionProcessor {
     /** Horizontal field of view used for angles when the SDK has no calibration for the camera. */
     private static final double FALLBACK_HFOV_DEG = 42.5;  // Logitech C270 at 640x480
 
+    /**
+     * Where {@link #saveNextFrame()} puts its photos: /sdcard/FIRST/yolo-photos on the Control Hub.
+     * Copy them to a laptop with {@code adb pull /sdcard/FIRST/yolo-photos}.
+     */
+    public static final File PHOTO_FOLDER = new File(AppUtil.FIRST_FOLDER, "yolo-photos");
+
     public static class Builder {
         private String modelPath = "yolo/balls26n_256x192_int8.tflite";
+        private String backupModelPath = null;
         private String[] labels = null;
         private int inputWidth = 0, inputHeight = 0;
         private float minConfidence = 0.40f;
@@ -65,6 +77,16 @@ public class Yolo26Processor implements VisionProcessor {
          */
         public Builder setModel(String modelPath) {
             this.modelPath = modelPath;
+            return this;
+        }
+
+        /**
+         * A second model to load if the first one can't be loaded, for example
+         * "yolo/balls26n_256x192.onnx" (the same network in FP32, run by the SDK's OpenCV). LiteRT
+         * runs only on Android, so this is what the virtual Control Hub on a PC uses. Default: none.
+         */
+        public Builder setBackupModel(String modelPath) {
+            this.backupModelPath = modelPath;
             return this;
         }
 
@@ -188,6 +210,10 @@ public class Yolo26Processor implements VisionProcessor {
     private volatile int frameCount;
     private long lastFrameDoneNanos;
 
+    // Photos for new training data: requested by the OpMode, written on the camera thread.
+    private volatile File photoToSave;
+    private volatile int savedPhotoCount;
+
     // Drawing.
     private final Object drawLock = new Object();
     private final Paint boxPaint = new Paint();
@@ -212,7 +238,13 @@ public class Yolo26Processor implements VisionProcessor {
         try {
             setModel(builder.modelPath, builder.numThreads);
         } catch (IOException e) {
-            throw new IllegalStateException(e.getMessage(), e);
+            if (builder.backupModelPath == null) throw new IllegalStateException(e.getMessage(), e);
+            RobotLog.ww(TAG, "%s - using the backup model %s", e.getMessage(), builder.backupModelPath);
+            try {
+                setModel(builder.backupModelPath, builder.numThreads);
+            } catch (IOException backupError) {
+                throw new IllegalStateException(e.getMessage() + "; backup model: " + backupError.getMessage(), backupError);
+            }
         }
     }
 
@@ -279,6 +311,23 @@ public class Yolo26Processor implements VisionProcessor {
 
     public void setMinConfidence(float minConfidence) { this.minConfidence = minConfidence; }
 
+    /**
+     * Saves the next camera frame as a JPEG in {@link #PHOTO_FOLDER}, without the boxes, so it can be
+     * labeled and added to the training photos. The photo is written on the camera thread, only
+     * while this processor is enabled; {@link #getSavedPhotoCount()} goes up once it is on disk.
+     *
+     * @return the file the photo will be written to
+     */
+    public File saveNextFrame() {
+        String time = new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(new Date());
+        File file = new File(PHOTO_FOLDER, "robot_" + time + ".jpg");
+        photoToSave = file;
+        return file;
+    }
+
+    /** How many photos {@link #saveNextFrame()} has written since this processor was built. */
+    public int getSavedPhotoCount() { return savedPhotoCount; }
+
     /** Restarts the timing averages and the frame count, for example after pausing the processor. */
     public void resetStatistics() {
         synchronized (modelLock) {
@@ -316,6 +365,11 @@ public class Yolo26Processor implements VisionProcessor {
 
     @Override
     public Object processFrame(Mat frame, long captureTimeNanos) {
+        File photo = photoToSave;
+        if (photo != null) {
+            photoToSave = null;
+            savePhoto(frame, photo);
+        }
         synchronized (modelLock) {
             if (model == null) return null;
             try {
@@ -376,6 +430,31 @@ public class Yolo26Processor implements VisionProcessor {
             String status = String.format(Locale.US, "YOLO26 %.0f ms | %d found", result.inferenceMs, result.detections.size());
             canvas.drawRect(0, 0, textPaint.measureText(status) + 2 * pad, textHeight + 2 * pad, textBackgroundPaint);
             canvas.drawText(status, pad, textHeight, textPaint);
+        }
+    }
+
+    /** Writes a VisionPortal frame (RGBA, RGB or gray) to a JPEG file; problems go to getLastError(). */
+    private void savePhoto(Mat frame, File file) {
+        Mat bgr = new Mat();
+        try {
+            switch (frame.channels()) {
+                case 4:  Imgproc.cvtColor(frame, bgr, Imgproc.COLOR_RGBA2BGR); break;  // VisionPortal frames
+                case 1:  frame.copyTo(bgr); break;
+                default: Imgproc.cvtColor(frame, bgr, Imgproc.COLOR_RGB2BGR); break;
+            }
+            File folder = file.getParentFile();
+            if (folder != null && !folder.isDirectory() && !folder.mkdirs()) {
+                lastError = "Could not create " + folder;
+            } else if (Imgcodecs.imwrite(file.getPath(), bgr)) {
+                savedPhotoCount++;  // only the camera thread writes it
+            } else {
+                lastError = "Could not save " + file;
+            }
+        } catch (RuntimeException e) {
+            RobotLog.ee(TAG, e, "Could not save %s", file);
+            lastError = "Could not save " + file + ": " + e;
+        } finally {
+            bgr.release();
         }
     }
 
