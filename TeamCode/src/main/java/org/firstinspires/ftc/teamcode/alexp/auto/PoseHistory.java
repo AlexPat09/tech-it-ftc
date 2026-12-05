@@ -6,7 +6,7 @@ import com.pedropathing.math.Pose;
  * Remembers where the robot was over the last second or so: a short diary, one line per loop. Student guide:
  * section 4, "The photo is a little old".
  *
- * <p>YOLO finishes a camera frame 100-200 ms after the photo was taken. If the robot is moving, the pose "now" is
+ * <p>YOLO finishes a camera frame 0.1-0.2 s after the photo was taken. If the robot is moving, the pose "now" is
  * not where the robot was when the photo was taken. This finds the pose at the photo's time
  * ({@code Yolo26Processor.Result.frameTimeNanos}), so a moving detection lands on the right spot of the field.
  *
@@ -14,8 +14,8 @@ import com.pedropathing.math.Pose;
  */
 public final class PoseHistory {
 
-    /** A frame time farther than this from every stored pose is not covered. */
-    private static final long MAX_GAP_NANOS = 60_000_000L;  // 60 ms
+    /** A frame time farther than this from every stored pose is not covered: 0.06 s (in nanoseconds). */
+    private static final long MAX_GAP_NANOS = 60_000_000L;
 
     private final long[] times;
     private final Pose[] poses;

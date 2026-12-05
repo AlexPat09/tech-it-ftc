@@ -1,9 +1,9 @@
 package org.firstinspires.ftc.teamcode.alexp.auto;
 
-import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.APPROACH_BACKOFF_IN;
-import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.CLEARANCE_IN;
-import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.INTAKE_FRONT_IN;
-import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.PICKUP_OVERDRIVE_IN;
+import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.APPROACH_BACKOFF_CM;
+import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.CLEARANCE_CM;
+import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.INTAKE_FRONT_CM;
+import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.PICKUP_OVERDRIVE_CM;
 
 import com.pedropathing.api.Paths;
 import com.pedropathing.config.Modifier;
@@ -27,13 +27,17 @@ import java.util.List;
  *   <li>Drive straight through the ball, facing the goal.</li>
  * </ol>
  *
- * <p>Example: ball (30, 5), goal (60, -24) gives shot heading -44 deg, approach (15.6, 18.9), pickup end (26.4, 8.5).
+ * <p>Example: ball at (75, 12) cm, goal at (150, -60) cm gives shot heading -44 deg, approach (38.9, 46.6) cm,
+ * pickup end (65.6, 21.0) cm.
+ *
+ * <p>Units: all Poses here are Pedro Poses (inches, radians), like everything Pedro uses. The distances from
+ * {@code YoloAutoConfig} are in cm and are converted once, at the top of the constructor (see {@link Units}).
  */
 public final class PickupPlanner {
 
     /** When going around the ball, the corners are at most 45 degrees apart on the circle around it. */
     private static final double MAX_STEP_RAD = Math.toRadians(45);
-    /** Points closer than 1 inch are merged: Pedro can't follow a line of length zero. */
+    /** Points closer than 1 inch (2.5 cm) are merged: Pedro can't follow a line of length zero. */
     private static final double MIN_SEGMENT_IN = 1.0;
 
     public final Pose ball;
@@ -42,7 +46,7 @@ public final class PickupPlanner {
     public final double shotHeading;
     /** The spot behind the ball on the goal line, facing the goal. */
     public final Pose approach;
-    /** Where the robot's center stops: the front of the intake is PICKUP_OVERDRIVE_IN past the ball's center. */
+    /** Where the robot's center stops: the front of the intake is PICKUP_OVERDRIVE_CM past the ball's center. */
     public final Pose pickupEnd;
 
     public PickupPlanner(Pose ball, Pose goal) {
@@ -50,27 +54,32 @@ public final class PickupPlanner {
         this.goal = goal;
         this.shotHeading = Math.atan2(goal.y() - ball.y(), goal.x() - ball.x());
 
+        // Config numbers are in cm; Pedro Poses are in inches.
+        double backoffIn = Units.cmToInches(APPROACH_BACKOFF_CM);
+        double intakeFrontIn = Units.cmToInches(INTAKE_FRONT_CM);
+        double overdriveIn = Units.cmToInches(PICKUP_OVERDRIVE_CM);
+
         // The approach spot must be outside the "go around" corners, or the last piece would cut inside the circle.
-        double backoff = Math.max(APPROACH_BACKOFF_IN, cornerDistance(MAX_STEP_RAD) + MIN_SEGMENT_IN);
+        backoffIn = Math.max(backoffIn, cornerDistance(MAX_STEP_RAD) + MIN_SEGMENT_IN);
 
         // Behind the ball = a NEGATIVE distance along the shot heading.
-        this.approach = pointAt(ball, shotHeading, -backoff).withHeading(shotHeading);
+        this.approach = pointAt(ball, shotHeading, -backoffIn).withHeading(shotHeading);
 
-        // The robot's center stops (INTAKE_FRONT_IN - PICKUP_OVERDRIVE_IN) before the ball's center,
-        // so the front of the intake ends PICKUP_OVERDRIVE_IN past it.
-        double centerToBall = PICKUP_OVERDRIVE_IN - INTAKE_FRONT_IN;
-        this.pickupEnd = pointAt(ball, shotHeading, centerToBall).withHeading(shotHeading);
+        // The robot's center stops (INTAKE_FRONT_CM - PICKUP_OVERDRIVE_CM) before the ball's center,
+        // so the front of the intake ends PICKUP_OVERDRIVE_CM past it.
+        double centerToBallIn = overdriveIn - intakeFrontIn;
+        this.pickupEnd = pointAt(ball, shotHeading, centerToBallIn).withHeading(shotHeading);
     }
 
-    /** Distance from the ball to the goal: how far the shot is. */
-    public double shotDistance() {
-        return ball.distance(goal);
+    /** Distance from the ball to the goal in cm: how far the shot is. */
+    public double shotDistanceCm() {
+        return Units.inchesToCm(ball.distance(goal));
     }
 
     /** True if the straight line from {@code from} to the approach spot stays clear of the ball. */
     public boolean directApproachIsClear(Pose from) {
         double closest = distanceToSegment(ball, from, approach);
-        if (closest >= CLEARANCE_IN) {
+        if (closest >= clearanceInches()) {
             return true;
         }
         // The robot may already be inside the clearance circle. Then moving away is fine: only "closer than now" is bad.
@@ -87,8 +96,8 @@ public final class PickupPlanner {
      *                  ╲           ╱
      *                    ●───────●
      * </pre>
-     * The corners are on a circle a bit bigger than CLEARANCE_IN, placed so that every straight piece between two
-     * corners just touches the CLEARANCE_IN circle and never goes inside it.
+     * The corners are on a circle a bit bigger than CLEARANCE_CM, placed so that every straight piece between two
+     * corners just touches the CLEARANCE_CM circle and never goes inside it.
      */
     public List<Pose> approachWaypoints(Pose from) {
         List<Pose> points = new ArrayList<>();
@@ -144,13 +153,18 @@ public final class PickupPlanner {
     // Geometry helpers
     // =====================================================================================================
 
+    /** CLEARANCE_CM in inches, for comparing with Pedro Poses. */
+    private static double clearanceInches() {
+        return Units.cmToInches(CLEARANCE_CM);
+    }
+
     /**
-     * How far from the ball to put the corners, so that a straight piece between two corners {@code stepRad} apart
-     * just touches the CLEARANCE_IN circle. (The middle of that piece is the closest point to the ball, at
-     * corner distance x cos(step / 2). Set that equal to CLEARANCE_IN.)
+     * How far from the ball (inches) to put the corners, so that a straight piece between two corners
+     * {@code stepRad} apart just touches the clearance circle. (The middle of that piece is the closest point to
+     * the ball, at corner distance x cos(step / 2). Set that equal to the clearance.)
      */
     private static double cornerDistance(double stepRad) {
-        return CLEARANCE_IN / Math.cos(stepRad / 2);
+        return clearanceInches() / Math.cos(stepRad / 2);
     }
 
     /** The point {@code distance} inches away from {@code start}, in the direction {@code angle} (radians). */
@@ -158,7 +172,7 @@ public final class PickupPlanner {
         return new Pose(start.x() + distance * Math.cos(angle), start.y() + distance * Math.sin(angle));
     }
 
-    /** Adds the point, unless it's less than MIN_SEGMENT_IN from the last one. */
+    /** Adds the point, unless it's less than MIN_SEGMENT_IN (1 inch) from the last one. */
     private static void addIfFar(List<Pose> points, Pose p) {
         Pose last = points.get(points.size() - 1);
         if (p.distance(last) >= MIN_SEGMENT_IN) {

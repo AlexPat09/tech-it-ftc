@@ -6,9 +6,10 @@ import com.acmerobotics.dashboard.config.Config;
  * Tunable numbers for {@code YoloBallAuto}. How to measure and tune them: TeamCode/YOLO_AUTO_STUDENT_GUIDE.md,
  * section 8. Numbers marked PLACEHOLDER are guesses: measure them on the real robot and field.
  *
- * <p>Units: inches, degrees, milliseconds, inches per second.
+ * <p><b>Units: centimeters (_CM), seconds (_S), degrees (_DEG), cm per second (_CM_S), pixels (_PX).</b>
+ * The end of each name tells you the unit. (Inside, the code converts to the inches Pedro Pathing was tuned in.)
  *
- * <p>Coordinates (Pedro Pathing, as used by this auto):
+ * <p>Coordinates, as used by this auto:
  * <ul>
  *   <li>(0, 0) is the robot's center where it starts.</li>
  *   <li>+X is the way the robot faces at the start.</li>
@@ -23,86 +24,86 @@ public class YoloAutoConfig {
 
     // ---------------- Field (MEASURE THESE) ----------------
     /** Goal (bucket) position. PLACEHOLDER: "ahead and to the right" of the start. */
-    public static double GOAL_X = 60;
-    public static double GOAL_Y = -24;
+    public static double GOAL_X_CM = 150;
+    public static double GOAL_Y_CM = -60;
 
     /** End of the search line, driven slowly while YOLO looks for a ball. */
-    public static double SEARCH_END_X = 36;
-    public static double SEARCH_END_Y = 0;
+    public static double SEARCH_END_X_CM = 90;
+    public static double SEARCH_END_Y_CM = 0;
 
     /** Where to park after the shot, or when no ball was found. */
-    public static double PARK_X = 0;
-    public static double PARK_Y = 0;
+    public static double PARK_X_CM = 0;
+    public static double PARK_Y_CM = 0;
     public static double PARK_HEADING_DEG = 0;
 
     // ---------------- Search ----------------
     /** Scan in place before the line: look straight, then this many degrees right, then left. */
     public static double SCAN_ANGLE_DEG = 35;
     /** How long to look at each scan direction once the robot is still. */
-    public static double SCAN_DWELL_MS = 500;
-    /** Speed limit on the search line (Pedro maxPathSpeed). Slower = sharper photos. */
-    public static double SEARCH_SPEED = 18;
+    public static double SCAN_DWELL_S = 0.5;
+    /** Speed limit on the search line. Slower = sharper photos. */
+    public static double SEARCH_SPEED_CM_S = 45;
 
     // ---------------- Robot and camera (MEASURE THESE) ----------------
     /** Camera lens distance ahead of the robot's center. Camera is centered and faces forward. PLACEHOLDER. */
-    public static double CAMERA_FORWARD_IN = 7;
+    public static double CAMERA_FORWARD_CM = 18;
     /** Camera lens distance to the left of the robot's center (0 = centered). */
-    public static double CAMERA_LEFT_IN = 0;
+    public static double CAMERA_LEFT_CM = 0;
     /** Camera lens height above the floor. PLACEHOLDER. */
-    public static double CAMERA_HEIGHT_IN = 8;
+    public static double CAMERA_HEIGHT_CM = 20;
     /** C270 focal length in pixels at 640x480 (the SDK's built-in calibration). Adjust if distances are off by a ratio. */
     public static double CAMERA_FX_PX = 822;
-    /** Camera frame width in pixels; must match the VisionPortal resolution. */
+    /** Camera frame size in pixels; must match the VisionPortal resolution. */
     public static int CAMERA_WIDTH_PX = 640;
     public static int CAMERA_HEIGHT_PX = 480;
     /** Front edge of the intake, ahead of the robot's center. PLACEHOLDER. */
-    public static double INTAKE_FRONT_IN = 9;
+    public static double INTAKE_FRONT_CM = 23;
 
     // ---------------- Ball detection ----------------
-    /** Ball diameter: 7.5 cm. */
-    public static double BALL_DIAMETER_IN = 7.5 / 2.54;
-    /** Ignore YOLO boxes less sure than this. */
+    /** Ball diameter. */
+    public static double BALL_DIAMETER_CM = 7.5;
+    /** Ignore YOLO boxes less sure than this (0 to 1). */
     public static double MIN_CONFIDENCE = 0.50;
     /** Ignore balls farther than this (distance estimates get poor far away). */
-    public static double MAX_BALL_RANGE_IN = 96;
+    public static double MAX_BALL_RANGE_CM = 240;
     /** Ignore boxes this close to the left/right edge of the picture: the ball is cut off, so its size is wrong. */
     public static double EDGE_MARGIN_PX = 4;
-    /** A ball must be seen in this many frames in a row, at about the same spot, before we chase it. */
+    /** A ball must be seen in this many photos in a row, at about the same spot, before we chase it. */
     public static int CONFIRM_FRAMES = 2;
     /** "About the same spot" for the confirmation above. */
-    public static double CONFIRM_MATCH_IN = 8;
+    public static double CONFIRM_MATCH_CM = 20;
     /** While measuring, a detection farther than this from the current estimate is a different ball. */
-    public static double TRACK_GATE_IN = 18;
-    /** Frames to average (median) when the robot stops to measure the ball. */
+    public static double TRACK_GATE_CM = 45;
+    /** Photos to use (median) when the robot stops to measure the ball. */
     public static int MEASURE_FRAMES = 5;
     /** Give up measuring after this long; use what we have, or go back to searching if nothing. */
-    public static double MEASURE_TIMEOUT_MS = 1200;
+    public static double MEASURE_TIMEOUT_S = 1.2;
 
     // ---------------- Turning / settling ----------------
     /** Heading counts as reached within this many degrees. */
     public static double AIM_TOLERANCE_DEG = 3;
     /** The heading must stay reached this long before photos count (lets the robot stop wobbling). */
-    public static double SETTLE_MS = 150;
+    public static double SETTLE_S = 0.15;
     /** Stop waiting for the heading after this long and continue anyway. */
-    public static double AIM_TIMEOUT_MS = 1500;
+    public static double AIM_TIMEOUT_S = 1.5;
 
     // ---------------- Pickup ----------------
     /** The robot's center never gets closer than this to the ball, except on the final pickup line. */
-    public static double CLEARANCE_IN = 15;
-    /** The approach point is this far behind the ball, on the line from the goal through the ball. */
-    public static double APPROACH_BACKOFF_IN = 20;
+    public static double CLEARANCE_CM = 38;
+    /** The approach spot is this far behind the ball, on the line from the goal through the ball. */
+    public static double APPROACH_BACKOFF_CM = 50;
     /** The intake's front edge ends this far past the ball's center. */
-    public static double PICKUP_OVERDRIVE_IN = 4;
-    /** Speed limit on the pickup line (Pedro maxPathSpeed). */
-    public static double PICKUP_SPEED = 15;
+    public static double PICKUP_OVERDRIVE_CM = 10;
+    /** Speed limit on the pickup line. */
+    public static double PICKUP_SPEED_CM_S = 38;
     /** Re-plan if the ball estimate at VERIFY moved more than this. */
-    public static double REPLAN_TOLERANCE_IN = 3;
+    public static double REPLAN_TOLERANCE_CM = 8;
     /** At most this many re-plans, then pick up with the latest estimate. */
     public static int MAX_REPLANS = 2;
-    public static double APPROACH_TIMEOUT_MS = 5000;
-    public static double PICKUP_TIMEOUT_MS = 3000;
-    /** After the pickup line, hold still this long so the ball goes through the shooter. */
-    public static double SHOOT_WAIT_MS = 1500;
+    public static double APPROACH_TIMEOUT_S = 5;
+    public static double PICKUP_TIMEOUT_S = 3;
+    /** After the pickup line, stand still this long so the ball goes through the shooter. */
+    public static double SHOOT_WAIT_S = 1.5;
 
     // ---------------- Match ----------------
     /** After this many seconds, stop searching/chasing and park. Autonomous is 30 s. */

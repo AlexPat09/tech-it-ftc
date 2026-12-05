@@ -1,6 +1,6 @@
 package org.firstinspires.ftc.teamcode.alexp;
 
-// All the CAPITAL_LETTER numbers in this file (GOAL_X, SEARCH_SPEED, MEASURE_FRAMES...) come from YoloAutoConfig.
+// All the CAPITAL_LETTER numbers in this file (GOAL_X_CM, SEARCH_SPEED_CM_S...) come from YoloAutoConfig.
 import static org.firstinspires.ftc.teamcode.alexp.config.YoloAutoConfig.*;
 
 import android.util.Size;
@@ -18,6 +18,7 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.teamcode.alexp.auto.BallLocalizer;
 import org.firstinspires.ftc.teamcode.alexp.auto.PickupPlanner;
 import org.firstinspires.ftc.teamcode.alexp.auto.PoseHistory;
+import org.firstinspires.ftc.teamcode.alexp.auto.Units;
 import org.firstinspires.ftc.teamcode.alexp.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.alexp.subsystems.Outtake;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -37,6 +38,11 @@ import java.util.Locale;
  *
  * <p>The intake and the shooter spin from PLAY. A ball that enters the intake fires forward right away, so the
  * robot must face the goal when it picks the ball up. {@link PickupPlanner} plans that.
+ *
+ * <h3>Units</h3>
+ * We use <b>centimeters, seconds and degrees</b>: in YoloAutoConfig, in every comparison here, and in telemetry.
+ * Pedro Pathing works in inches and radians (that's how it was tuned), so every {@link Pose} is in inches.
+ * {@link Units} converts: {@code Units.pose(xCm, yCm, headingDeg)} makes a Pose, {@code distanceCm(a, b)} measures.
  *
  * <h3>How to read this file</h3>
  * <ol>
@@ -83,9 +89,10 @@ public class YoloBallAuto extends OpMode {
     /** What {@link #lockOn} answers: still working, finished measuring, or the ball is gone. */
     private enum LockOn { WAITING, MEASURED, LOST }
 
-    private static final Pose START = new Pose(0, 0, 0);  // the robot starts at (0, 0) facing heading 0
-    private static final int SCAN_STEPS = 3;              // straight, right, left
-    private static final int MAX_LOST = 3;                // lose the ball this many times -> give up and park
+    private static final Pose START = Units.pose(0, 0, 0);  // the robot starts at (0, 0) facing heading 0
+    private static final int SCAN_STEPS = 3;                // straight, right, left
+    private static final int MAX_LOST = 3;                  // lose the ball this many times -> give up and park
+    private static final double ALREADY_THERE_CM = 2.5;     // closer than this counts as "already there"
 
     // ---- Hardware ----
     private Follower follower;     // Pedro Pathing: knows where the robot is and drives it
@@ -124,7 +131,7 @@ public class YoloBallAuto extends OpMode {
 
     // ---- Target ----
     private Pose ballEstimate = null;           // our best guess of where the ball is on the field
-    private double aimHeading = 0;              // the heading that faces the ball (radians)
+    private double aimHeading = 0;              // the heading that faces the ball (radians, for Pedro)
     private PickupPlanner plan = null;          // the approach spot and the paths
     private int replans = 0;
 
@@ -183,10 +190,10 @@ public class YoloBallAuto extends OpMode {
             telemetry.addData("Ball", "none usable (%d boxes)", detections.size());
         } else {
             Pose fromRobot = BallLocalizer.robotRelative(ball);
-            telemetry.addData("Ball (robot)", "%.1f in ahead, %s  (%.0f%% sure)",
-                    fromRobot.x(), leftOrRight(fromRobot.y()), ball.confidence * 100);
-            telemetry.addData("Ball distance", "%.1f in along the floor, angle %+.1f deg (+ = right)",
-                    BallLocalizer.groundDistance(ball), ball.horizontalAngleDeg);
+            telemetry.addData("Ball (robot)", "%.1f cm ahead, %s  (%.0f%% sure)",
+                    Units.inchesToCm(fromRobot.x()), leftOrRight(fromRobot.y()), ball.confidence * 100);
+            telemetry.addData("Ball distance", "%.1f cm along the floor, angle %+.1f deg (+ = right)",
+                    BallLocalizer.groundDistanceCm(ball), ball.horizontalAngleDeg);
         }
         telemetry.addData("Photos saved", "%d  (press X on gamepad 1)", yolo.getSavedPhotoCount());
         addYoloTelemetry();
@@ -233,7 +240,7 @@ public class YoloBallAuto extends OpMode {
             case SCAN:
                 if (ballConfirmed()) {
                     startAim(pose);
-                } else if (settled(scanHeading()) && msSince(settledAtNanos) > SCAN_DWELL_MS) {
+                } else if (settled(scanHeading()) && secondsSince(settledAtNanos) > SCAN_DWELL_S) {
                     // Looked long enough in this direction: next direction, or the search line after the last one.
                     scanIndex++;
                     if (scanIndex < SCAN_STEPS) {
@@ -266,7 +273,7 @@ public class YoloBallAuto extends OpMode {
                 break;
 
             case APPROACH:
-                if (!follower.isBusy() || stateMs() > APPROACH_TIMEOUT_MS) {
+                if (!follower.isBusy() || stateSeconds() > APPROACH_TIMEOUT_S) {
                     startVerify();
                 }
                 break;
@@ -277,7 +284,7 @@ public class YoloBallAuto extends OpMode {
                     // The best view we get: standing still, facing the ball from close. Plan again from it.
                     ballEstimate = median(samples);
                     plan = new PickupPlanner(ballEstimate, goal());
-                    boolean farFromNewApproach = pose.distance(plan.approach) > REPLAN_TOLERANCE_IN;
+                    boolean farFromNewApproach = distanceCm(pose, plan.approach) > REPLAN_TOLERANCE_CM;
                     if (farFromNewApproach && replans < MAX_REPLANS) {
                         replans++;
                         lastEvent = "Ball moved: re-plan " + replans;
@@ -292,13 +299,13 @@ public class YoloBallAuto extends OpMode {
                 break;
 
             case PICKUP:
-                if (!follower.isBusy() || stateMs() > PICKUP_TIMEOUT_MS) {
+                if (!follower.isBusy() || stateSeconds() > PICKUP_TIMEOUT_S) {
                     startShootWait();
                 }
                 break;
 
             case SHOOT_WAIT:
-                if (stateMs() > SHOOT_WAIT_MS) {
+                if (stateSeconds() > SHOOT_WAIT_S) {
                     startPark();
                 }
                 break;
@@ -335,13 +342,13 @@ public class YoloBallAuto extends OpMode {
     /** Drive slowly to the end of the search line, facing forward. */
     private void startSearchLine() {
         Pose here = follower.pose();
-        Pose searchEnd = new Pose(SEARCH_END_X, SEARCH_END_Y, START.heading());
-        if (here.distance(searchEnd) < 1) {  // already there
+        Pose searchEnd = Units.pose(SEARCH_END_X_CM, SEARCH_END_Y_CM, 0);
+        if (distanceCm(here, searchEnd) < ALREADY_THERE_CM) {
             lastEvent = "No ball found";
             startPark();
             return;
         }
-        follower.follow(Paths.line(here, searchEnd).constant(START.heading()).with(speedLimit(SEARCH_SPEED)));
+        follower.follow(Paths.line(here, searchEnd).constant(START.heading()).with(speedLimit(SEARCH_SPEED_CM_S)));
         resetCandidate();
         setState(State.SEARCH_LINE);
     }
@@ -376,11 +383,11 @@ public class YoloBallAuto extends OpMode {
     /** Drive slowly through the ball, facing the goal. */
     private void startPickup() {
         Pose here = follower.pose();
-        if (here.distance(plan.pickupEnd) < 1) {  // already there
+        if (distanceCm(here, plan.pickupEnd) < ALREADY_THERE_CM) {
             startShootWait();
             return;
         }
-        follower.follow(plan.pickupPath(here, speedLimit(PICKUP_SPEED)));
+        follower.follow(plan.pickupPath(here, speedLimit(PICKUP_SPEED_CM_S)));
         setState(State.PICKUP);
     }
 
@@ -394,8 +401,8 @@ public class YoloBallAuto extends OpMode {
     private void startPark() {
         stopMotors();  // so the intake can't grab another ball and fire it in a random direction on the way
         Pose here = follower.pose();
-        Pose park = new Pose(PARK_X, PARK_Y, Math.toRadians(PARK_HEADING_DEG));
-        if (here.distance(park) < 1) {  // already there
+        Pose park = Units.pose(PARK_X_CM, PARK_Y_CM, PARK_HEADING_DEG);
+        if (distanceCm(here, park) < ALREADY_THERE_CM) {
             follower.hold(park);
             finish();
             return;
@@ -432,8 +439,7 @@ public class YoloBallAuto extends OpMode {
     private void checkTimeLimit() {
         boolean searchingOrChasing = state == State.SCAN || state == State.SEARCH_LINE || state == State.AIM
                 || state == State.APPROACH || state == State.VERIFY;
-        double secondsSincePlay = (System.nanoTime() - autoStartNanos) / 1e9;
-        if (searchingOrChasing && secondsSincePlay > AUTO_TIME_LIMIT_S) {
+        if (searchingOrChasing && secondsSince(autoStartNanos) > AUTO_TIME_LIMIT_S) {
             lastEvent = "Time limit: parking";
             startPark();
         }
@@ -461,7 +467,7 @@ public class YoloBallAuto extends OpMode {
             frameTakenNanos = result.frameTimeNanos;
         } else {
             // No match (the camera clock may be different): use the pose now, and guess the photo time as
-            // "now minus the time YOLO needed".
+            // "now minus the time YOLO needed" (totalMs() is in milliseconds; 1 ms = 1,000,000 ns).
             poseAtFrameMatched = false;
             robotAtFrame = currentPose;
             frameTakenNanos = System.nanoTime() - (long) (result.totalMs() * 1e6);
@@ -479,7 +485,7 @@ public class YoloBallAuto extends OpMode {
             return false;
         }
         Pose spot = BallLocalizer.fieldPosition(ball, robotAtFrame);
-        boolean sameBall = candidate != null && spot.distance(candidate) < CONFIRM_MATCH_IN;
+        boolean sameBall = candidate != null && distanceCm(spot, candidate) < CONFIRM_MATCH_CM;
         if (sameBall) {
             candidateFrames++;
         } else {
@@ -513,7 +519,7 @@ public class YoloBallAuto extends OpMode {
         if (samples.size() >= MEASURE_FRAMES) {
             return LockOn.MEASURED;
         }
-        if (msSince(settledAtNanos) > MEASURE_TIMEOUT_MS) {
+        if (secondsSince(settledAtNanos) > MEASURE_TIMEOUT_S) {
             if (samples.isEmpty()) {
                 return LockOn.LOST;
             }
@@ -522,32 +528,32 @@ public class YoloBallAuto extends OpMode {
         return LockOn.WAITING;
     }
 
-    /** The field position of the ball closest to {@code expected}, if it's within TRACK_GATE_IN. Else null. */
+    /** The field position of the ball closest to {@code expected}, if it's within TRACK_GATE_CM. Else null. */
     private Pose nearestBallTo(Pose expected) {
         Pose best = null;
-        double bestDistance = TRACK_GATE_IN;
+        double bestDistanceCm = TRACK_GATE_CM;
         for (YoloDetection d : detections) {
             if (!BallLocalizer.isUsable(d)) {
                 continue;
             }
             Pose spot = BallLocalizer.fieldPosition(d, robotAtFrame);
-            double distance = spot.distance(expected);
-            if (distance < bestDistance) {
-                bestDistance = distance;
+            double distance = distanceCm(spot, expected);
+            if (distance < bestDistanceCm) {
+                bestDistanceCm = distance;
                 best = spot;
             }
         }
         return best;
     }
 
-    /** True once the heading has stayed within AIM_TOLERANCE_DEG for SETTLE_MS (or AIM_TIMEOUT_MS passed). */
+    /** True once the heading has stayed within AIM_TOLERANCE_DEG for SETTLE_S (or AIM_TIMEOUT_S passed). */
     private boolean settled(double targetHeading) {
         if (settledAtNanos != 0) {
             return true;  // already settled in this state
         }
         long now = System.nanoTime();
-        double error = Math.abs(PickupPlanner.wrapAngle(targetHeading - follower.pose().heading()));
-        boolean onHeading = error <= Math.toRadians(AIM_TOLERANCE_DEG);
+        double errorDeg = Math.abs(Math.toDegrees(PickupPlanner.wrapAngle(targetHeading - follower.pose().heading())));
+        boolean onHeading = errorDeg <= AIM_TOLERANCE_DEG;
 
         if (!onHeading) {
             onHeadingSinceNanos = 0;          // not there (or wobbled away): reset
@@ -555,8 +561,8 @@ public class YoloBallAuto extends OpMode {
             onHeadingSinceNanos = now;        // just got there: start the clock
         }
 
-        boolean steady = onHeadingSinceNanos != 0 && msSince(onHeadingSinceNanos) >= SETTLE_MS;
-        if (steady || stateMs() > AIM_TIMEOUT_MS) {
+        boolean steady = onHeadingSinceNanos != 0 && secondsSince(onHeadingSinceNanos) >= SETTLE_S;
+        if (steady || stateSeconds() > AIM_TIMEOUT_S) {
             settledAtNanos = now;
             return true;
         }
@@ -575,11 +581,17 @@ public class YoloBallAuto extends OpMode {
     }
 
     private static Pose goal() {
-        return new Pose(GOAL_X, GOAL_Y);
+        return Units.point(GOAL_X_CM, GOAL_Y_CM);
     }
 
-    /** A Pedro path modifier: no faster than this many inches per second while that path runs. */
-    private static Modifier speedLimit(double inchesPerSecond) {
+    /** Distance between two Pedro Poses, in cm. */
+    private static double distanceCm(Pose a, Pose b) {
+        return Units.inchesToCm(a.distance(b));
+    }
+
+    /** A Pedro path modifier: no faster than this many cm per second while that path runs. */
+    private static Modifier speedLimit(double cmPerSecond) {
+        double inchesPerSecond = Units.cmToInches(cmPerSecond);  // Pedro's speeds are in inches per second
         return Constants.foresightConfig.maxPathSpeed.at(inchesPerSecond);
     }
 
@@ -619,31 +631,31 @@ public class YoloBallAuto extends OpMode {
         return new Pose((xs.get(middle - 1) + xs.get(middle)) / 2, (ys.get(middle - 1) + ys.get(middle)) / 2);
     }
 
-    /** Milliseconds since the current state started. */
-    private long stateMs() {
-        return msSince(stateStartNanos);
+    /** Seconds since the current state started. */
+    private double stateSeconds() {
+        return secondsSince(stateStartNanos);
     }
 
-    /** Milliseconds since a System.nanoTime() moment (1 ms = 1,000,000 ns). */
-    private static long msSince(long nanos) {
-        return (System.nanoTime() - nanos) / 1_000_000L;
+    /** Seconds since a System.nanoTime() moment (1 second = 1,000,000,000 nanoseconds). */
+    private static double secondsSince(long nanos) {
+        return (System.nanoTime() - nanos) / 1e9;
     }
 
-    /** "6.9 in LEFT" or "6.9 in RIGHT", from a Y value (Pedro: + = left). */
-    private static String leftOrRight(double y) {
-        if (y >= 0) {
-            return String.format(Locale.US, "%.1f in LEFT", y);
+    /** "17.6 cm LEFT" or "17.6 cm RIGHT", from a Pedro Y value in inches (Pedro: + = left). */
+    private static String leftOrRight(double yInches) {
+        double yCm = Units.inchesToCm(yInches);
+        if (yCm >= 0) {
+            return String.format(Locale.US, "%.1f cm LEFT", yCm);
         }
-        return String.format(Locale.US, "%.1f in RIGHT", -y);
+        return String.format(Locale.US, "%.1f cm RIGHT", -yCm);
     }
 
     // =====================================================================================================
-    // Telemetry
+    // Telemetry (everything shown in cm, seconds and degrees)
     // =====================================================================================================
 
     private void addTelemetry(Pose pose) {
-        double secondsSincePlay = (System.nanoTime() - autoStartNanos) / 1e9;
-        telemetry.addData("State", "%s  (%d ms, auto %.1f s)", state, stateMs(), secondsSincePlay);
+        telemetry.addData("State", "%s  (%.1f s, auto %.1f s)", state, stateSeconds(), secondsSince(autoStartNanos));
         if (!lastEvent.isEmpty()) {
             telemetry.addData("Event", lastEvent);
         }
@@ -652,8 +664,8 @@ public class YoloBallAuto extends OpMode {
             telemetry.addData("Ball (field)", format(ballEstimate, false));
         }
         if (plan != null) {
-            telemetry.addData("Shot heading", "%.0f deg, from %.0f in", Math.toDegrees(plan.shotHeading),
-                    plan.shotDistance());
+            telemetry.addData("Shot heading", "%.0f deg, from %.0f cm",
+                    Math.toDegrees(plan.shotHeading), plan.shotDistanceCm());
             telemetry.addData("Approach", format(plan.approach, true));
         }
         if (state == State.AIM || state == State.VERIFY) {
@@ -663,12 +675,12 @@ public class YoloBallAuto extends OpMode {
     }
 
     private void addYoloTelemetry() {
-        long ageMs = -1;
+        double ageSeconds = -1;
         if (lastFrameNanos != 0) {
-            ageMs = msSince(lastFrameNanos);
+            ageSeconds = secondsSince(lastFrameNanos);
         }
-        telemetry.addData("YOLO", "%.1f FPS, %d boxes, frame age %d ms", yolo.getProcessingFps(),
-                detections.size(), ageMs);
+        telemetry.addData("YOLO", "%.1f FPS, %d boxes, frame age %.2f s", yolo.getProcessingFps(),
+                detections.size(), ageSeconds);
         if (poseAtFrameMatched) {
             telemetry.addData("Pose @ frame", "matched (latency-compensated)");
         } else {
@@ -680,12 +692,13 @@ public class YoloBallAuto extends OpMode {
         }
     }
 
-    /** A pose as text: "x 12.0  y -3.5  h 45 deg". Heading is shown from -180 to 180 degrees. */
+    /** A Pedro Pose as text in cm and degrees: "x 30.5 cm  y -8.9 cm  h 45 deg". Heading from -180 to 180. */
     private static String format(Pose p, boolean withHeading) {
+        double xCm = Units.inchesToCm(p.x());
+        double yCm = Units.inchesToCm(p.y());
         if (!withHeading) {
-            return String.format(Locale.US, "x %.1f  y %.1f", p.x(), p.y());
+            return String.format(Locale.US, "x %.1f cm  y %.1f cm", xCm, yCm);
         }
-        double headingDeg = Math.toDegrees(PickupPlanner.wrapAngle(p.heading()));
-        return String.format(Locale.US, "x %.1f  y %.1f  h %.0f deg", p.x(), p.y(), headingDeg);
+        return String.format(Locale.US, "x %.1f cm  y %.1f cm  h %.0f deg", xCm, yCm, Units.headingDeg(p));
     }
 }
