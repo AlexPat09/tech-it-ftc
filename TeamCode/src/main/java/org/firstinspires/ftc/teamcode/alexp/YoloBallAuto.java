@@ -1,19 +1,28 @@
 package org.firstinspires.ftc.teamcode.alexp;
 
+import android.util.Size;
+
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.pedropathing.api.Paths;
+import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 
+import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.teamcode.alexp.config.HardwareMapConfig;
 import org.firstinspires.ftc.teamcode.alexp.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.vision.yolo.Yolo26Processor;
+import org.firstinspires.ftc.teamcode.vision.yolo.YoloDetection;
+import org.firstinspires.ftc.vision.VisionPortal;
 
 @Autonomous(name = "YOLO Ball Interrupt Auto")
-public class YoloBallAuto extends OpMode {
+public class YoloBallAuto extends LinearOpMode {
 
     public enum AutoState {
         SEARCH_LINE,
@@ -34,9 +43,11 @@ public class YoloBallAuto extends OpMode {
     private Path searchLinePath;
     private double targetBallHeading = 0;
     private long stateStartTime = 0;
+    Yolo26Processor yolo = null;
+    VisionPortal portal = null;
 
     @Override
-    public void init() {
+    public void runOpMode() throws InterruptedException {
         intakeMotor = hardwareMap.get(DcMotor.class, HardwareMapConfig.INTAKE_MOTOR_ID);
         intake = new Intake();
         intake.init(hardwareMap,telemetry);
@@ -46,20 +57,33 @@ public class YoloBallAuto extends OpMode {
 
         // Build the initial straight search path
         searchLinePath = Paths.line(startPose, lineEndPose)
-                .linear(startPose, lineEndPose);
+                .linear(startPose, lineEndPose).with(Constants.foresightConfig.maxPathSpeed.at(0.2));
 
-        // Initialize your YOLO vision pipeline & intake hardware here
-    }
+        // Initialize YOLO vision pipeline
+        yolo = new Yolo26Processor.Builder()
+                .setModel("yolo/balls26half_192x160_int8.tflite")
+                .setNumThreads(4)
+                .setMinConfidence(0.20f)
+                .build();
 
-    @Override
-    public void start() {
+        portal = new VisionPortal.Builder()
+                .setCamera(hardwareMap.get(WebcamName.class, "Webcam 1"))
+                .setCameraResolution(new Size(640, 480))
+                .addProcessor(yolo)
+                .build();
+
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        if (dashboard != null) dashboard.startCameraStream(portal, 5);
+
+        waitForStart();
+        sleep(500);
         follower.follow(searchLinePath);
-    }
 
-    @Override
-    public void loop() {
-        follower.update();
-        updateStateMachine();
+        while (opModeIsActive()) {
+            follower.update();
+            updateStateMachine();
+            sleep(50);
+        }
     }
 
     private void updateStateMachine() {
@@ -99,23 +123,22 @@ public class YoloBallAuto extends OpMode {
                             targetBallHeading
                     );
 
-                    Path chasePath = Paths.line(current, chaseEnd).constant(targetBallHeading);
+                    Path chasePath = Paths.line(current, chaseEnd).constant(targetBallHeading).with(Constants.foresightConfig.maxPathSpeed.at(0.2));
                     follower.follow(chasePath);
-                    runIntake(); // Turn on intake rollers
+                    runIntake();
 
                     setState(AutoState.DRIVE_TO_BALL);
                 }
                 break;
 
             case DRIVE_TO_BALL:
-                // Stop chasing as soon as the ball is acquired (or if path ends / times out)
                 if (intakeHasBall() || !follower.isBusy() || stateElapsedMs() > 2500) {
                     stopIntake();
 
                     // Generate a return path dynamically from wherever the robot picked up the ball
                     Pose pickupPose = follower.pose();
                     Path returnPath = Paths.line(pickupPose, lineEndPose)
-                            .linear(pickupPose, lineEndPose);
+                            .linear(pickupPose, lineEndPose).with(Constants.foresightConfig.maxPathSpeed.at(0.2));
 
                     follower.follow(returnPath);
                     setState(AutoState.RETURN_TO_END);
@@ -130,6 +153,8 @@ public class YoloBallAuto extends OpMode {
 
             case DONE:
                 // Robot is resting at lineEndPose
+                portal.close();
+                yolo.close();
                 break;
         }
     }
@@ -150,9 +175,16 @@ public class YoloBallAuto extends OpMode {
     }
 
     // --- Replace these stubs with your YOLO and hardware methods ---
-    private boolean yoloDetectsBall() { return false; }
-    private double getYoloHorizontalAngleRadians() { return 0.0; }
-    private boolean intakeHasBall() { return false; }
+    private boolean yoloDetectsBall() {
+        return (!yolo.getDetections().isEmpty());
+    }
+    private double getYoloHorizontalAngleRadians() {
+        YoloDetection mostConfidentDetection = yolo.getDetections().get(0);
+        return mostConfidentDetection.horizontalAngleDeg;
+    }
+    private boolean intakeHasBall() {
+        return (yolo.getDetections().isEmpty());
+    }
     private void runIntake() {intake.swallow();}
     private void stopIntake() {intake.stop();}
 }

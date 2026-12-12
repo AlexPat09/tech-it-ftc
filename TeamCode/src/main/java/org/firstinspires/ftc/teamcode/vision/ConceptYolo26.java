@@ -80,7 +80,7 @@ public class ConceptYolo26 extends LinearOpMode {
                 yolo = new Yolo26Processor.Builder()
                         .setModel(models.get(i))
                         .setNumThreads(threads)
-                        .setMinConfidence(0.40f)
+                        .setMinConfidence(0.20f)
                         .build();
                 modelIndex = i;
             } catch (RuntimeException e) {
