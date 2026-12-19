@@ -7,9 +7,11 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
+import org.firstinspires.ftc.teamcode.config.PowerConfig;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.Drive;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.PowerMonitor;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Subsystem;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
@@ -23,6 +25,9 @@ import java.util.List;
  *
  * <p>The hubs read all motor encoders in one bulk read per loop. An OpMode that builds a Robot
  * and does not call periodic() every loop gets stale encoder values.
+ *
+ * <p>When the battery sags, {@link PowerMonitor} switches on low-power mode and periodic() scales
+ * down TeleOp driving and the intake until it recovers (see PowerConfig).
  */
 public final class Robot {
     public final Follower follower;
@@ -30,6 +35,7 @@ public final class Robot {
     public final Intake intake;
     public final Transfer transfer;
     public final Shooter shooter;
+    public final PowerMonitor power;
 
     private final List<LynxModule> hubs;
     private final List<Subsystem> subsystems = new ArrayList<>();
@@ -47,6 +53,7 @@ public final class Robot {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
         }
         this.follower = follower;
+        power = new PowerMonitor(hardwareMap);
         // periodic() runs subsystems in this order: drive first, so the pose is fresh.
         drive = register(new Drive(follower, startPose));
         intake = register(new Intake(hardwareMap));
@@ -65,6 +72,10 @@ public final class Robot {
         for (LynxModule hub : hubs) {
             hub.clearBulkCache();
         }
+        power.update();
+        boolean lowPower = power.isLowPower();
+        drive.setPowerScale(lowPower ? PowerConfig.DRIVE_SCALE_LOW_POWER : 1.0);
+        intake.setPowerScale(lowPower ? PowerConfig.INTAKE_SCALE_LOW_POWER : 1.0);
         for (Subsystem subsystem : subsystems) {
             subsystem.periodic();
         }
@@ -73,6 +84,7 @@ public final class Robot {
     }
 
     public void addTelemetry(Telemetry telemetry) {
+        power.addTelemetry(telemetry);
         for (Subsystem subsystem : subsystems) {
             subsystem.addTelemetry(telemetry);
         }
