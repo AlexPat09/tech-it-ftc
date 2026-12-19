@@ -1,92 +1,70 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
-import org.firstinspires.ftc.teamcode.field.PoseStorage;
-
-import com.pedropathing.api.Paths;
-
-import com.pedropathing.api.PoseFactory;
-import com.pedropathing.follower.Follower;
-import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
-import com.pedropathing.ivy.Command;
-import com.pedropathing.ivy.Scheduler;
-
-import static com.pedropathing.ivy.Scheduler.isScheduled;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+import com.pedropathing.api.Paths;
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
-import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.Robot;
+import org.firstinspires.ftc.teamcode.field.PoseStorage;
 
-@Autonomous(name = "AutoPath", group = "Autonomous")
+/** Drives a square, with Ivy commands. */
+@Autonomous(name = "AutoPath", group = "Test")
 public class AutoPath extends LinearOpMode {
+    private static final PoseFactory POSES = PoseFactory.degrees();
+    private static final Pose START = POSES.of(15, 15, 90);
+    private static final Pose CORNER_1 = POSES.of(15, 50, 0);
+    private static final Pose CORNER_2 = POSES.of(50, 50, -90);
+    private static final Pose CORNER_3 = POSES.of(50, 15, 180);
+    private static final Pose CORNER_4 = POSES.of(15, 15, 90);
 
     private Follower follower;
 
-    private final PoseFactory poseFactory = PoseFactory.degrees();
-
-    private final Pose start = poseFactory.of(15, 15, 90);
-    private final Pose point1 = poseFactory.of(15, 50, 0);
-    private final Pose point2Start = poseFactory.of(15, 50, 0);
-    private final Pose point2 = poseFactory.of(50, 50, -90);
-    private final Pose point3Start = poseFactory.of(50, 50, -90);
-    private final Pose point3 = poseFactory.of(50, 15, 180);
-    private final Pose point4Start = poseFactory.of(50, 15, 180);
-    private final Pose point4 = poseFactory.of(15, 15, 90);
-
-    // Autonomous routine
     public Command autoRoutine() {
         return sequential(
-                follow(follower, path1()),
-                follow(follower, path2()),
-                follow(follower, path3()),
-                follow(follower, path4())
+                follow(follower, line(START, CORNER_1)),
+                follow(follower, line(CORNER_1, CORNER_2)),
+                follow(follower, line(CORNER_2, CORNER_3)),
+                follow(follower, line(CORNER_3, CORNER_4))
         );
     }
 
     @Override
     public void runOpMode() {
         Scheduler.reset();
-        follower = Constants.create(hardwareMap);
-        follower.setPose(start);
-        follower.update();
-        waitForStart();
-        schedule(autoRoutine());
+        Robot robot = new Robot(hardwareMap, START);
+        follower = robot.follower;
+        try {
+            waitForStart();
+            schedule(autoRoutine());
 
-        while (opModeIsActive()) {
-            follower.update();
-            Scheduler.execute();
+            while (opModeIsActive()) {
+                robot.periodic();
+                Scheduler.execute();
 
-            telemetry.addData("x", follower.pose().x());
-            telemetry.addData("y", follower.pose().y());
-            telemetry.addData("heading", follower.pose().heading());
-
-            if (follower.currentPath() != null) {
-                telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
-                telemetry.addData("Path number", follower.pathIndex());
+                if (follower.currentPath() != null) {
+                    telemetry.addData("Path", "%d, %.1f in to go",
+                            follower.pathIndex(), follower.distanceToEndpoint());
+                }
+                robot.addTelemetry(telemetry);
+                telemetry.update();
             }
-
-            telemetry.update();
+        } finally {
+            PoseStorage.saveAutoEndPose(follower.pose());  // TeleOp starts from here
+            robot.stop();
         }
-        // TeleOp starts from where this auto ended
-        PoseStorage.saveAutoEndPose(follower.pose());
     }
 
-    public Path path1() {
-        return Paths.line(start, point1).linear(start, point1);
-    }
-
-    public Path path2() {
-        return Paths.line(point2Start, point2).linear(point2Start, point2);
-    }
-
-    public Path path3() {
-        return Paths.line(point3Start, point3).linear(point3Start, point3);
-    }
-
-    public Path path4() {
-        return Paths.line(point4Start, point4).linear(point4Start, point4);
+    private static Path line(Pose start, Pose end) {
+        return Paths.line(start, end).linear(start, end);
     }
 }

@@ -3,62 +3,49 @@ package org.firstinspires.ftc.teamcode.opmodes.test;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.teamcode.controls.MechanismControls;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
-import org.firstinspires.ftc.teamcode.subsystems.Outtake;
+import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.Subsystem;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
+import java.util.Arrays;
+import java.util.List;
+
 /**
- * Intake + transfer + shooter TeleOp (no driving), all on gamepad1.
- *
- *   Left bumper   intake collect (press to toggle)
- *   Right bumper  intake reverse / drop (press to toggle)
- *   X             transfer motor on/off (press to toggle)
- *   A             shooter on/off (press to toggle)
- *   D-pad up/down shooter speed +/- 0.05
- *
- * Same intake/shooter buttons as PedroPathingTeleOp and TrackingTeleOp.
+ * Intake, transfer and shooter with Main TeleOp's buttons, no driving. Needs no drive motors or
+ * Pinpoint, so it runs on a bench.
  */
-@TeleOp(name = "ConceptTransfer", group = "TECH IT")
+@TeleOp(name = "ConceptTransfer", group = "Test")
 public class ConceptTransfer extends OpMode {
     private Intake intake;
     private Transfer transfer;
-    private Outtake outtake;
+    private Shooter shooter;
+    private List<Subsystem> subsystems;
+    private MechanismControls controls;
 
     @Override
     public void init() {
-        intake = new Intake();
-        transfer = new Transfer();
-        outtake = new Outtake();
-
-        intake.init(hardwareMap, telemetry);
-        transfer.init(hardwareMap, telemetry);
-        outtake.init(hardwareMap, telemetry);
-
+        intake = new Intake(hardwareMap);
+        transfer = new Transfer(hardwareMap);
+        shooter = new Shooter(hardwareMap);
+        subsystems = Arrays.asList(intake, transfer, shooter);
+        controls = new MechanismControls(gamepad1);
         telemetry.addLine("LB/RB: intake   X: transfer   A: shooter   D-pad: shooter speed");
-        telemetry.update();
     }
 
     @Override
     public void loop() {
-        // Intake: LB collects, RB drops (toggles)
-        intake.drive(gamepad1.left_bumper, gamepad1.right_bumper);
-
-        // Transfer: X toggles on/off (once per press, holding does not flicker)
-        transfer.drive(gamepad1.x, false);
-
-        // Shooter: A toggles, D-pad adjusts speed (each once per press)
-        outtake.drive(gamepad1.a, gamepad1.dpad_up, gamepad1.dpad_down);
-
-        telemetry.addData("Intake", intake.intakeState);
-        transfer.logTelemetry();
-        outtake.logTelemetry();
-        telemetry.update();
+        controls.update(intake, transfer, shooter);
+        for (Subsystem subsystem : subsystems) {
+            subsystem.periodic();
+            subsystem.addTelemetry(telemetry);
+        }
     }
 
     @Override
     public void stop() {
-        intake.stop();
-        transfer.stop();
-        outtake.stop();
+        if (subsystems == null) return;
+        for (Subsystem subsystem : subsystems) subsystem.stop();
     }
 }
