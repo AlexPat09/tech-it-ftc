@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.alexp.config;
+package org.firstinspires.ftc.teamcode.config;
 
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 

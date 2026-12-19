@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.alexp.config;
+package org.firstinspires.ftc.teamcode.config;
 
 public class HardwareMapConfig {
 

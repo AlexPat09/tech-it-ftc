@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode.alexp;
+package org.firstinspires.ftc.teamcode.opmodes.auto;
+
+import org.firstinspires.ftc.teamcode.field.PoseStorage;
 
 import android.util.Size;
 
@@ -14,8 +16,8 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.teamcode.alexp.config.HardwareMapConfig;
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.config.HardwareMapConfig;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.vision.yolo.Yolo26Processor;
 import org.firstinspires.ftc.teamcode.vision.yolo.YoloDetection;

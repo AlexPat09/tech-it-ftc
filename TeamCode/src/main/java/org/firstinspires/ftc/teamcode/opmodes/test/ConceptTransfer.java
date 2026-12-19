@@ -1,11 +1,11 @@
-package org.firstinspires.ftc.teamcode.alexp;
+package org.firstinspires.ftc.teamcode.opmodes.test;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Intake;
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Outtake;
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Transfer;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Outtake;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 /**
  * Intake + transfer + shooter TeleOp (no driving), all on gamepad1.

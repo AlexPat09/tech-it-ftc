@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.alexp.subsystems;
+package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -6,8 +6,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
-import org.firstinspires.ftc.teamcode.alexp.config.HardwareMapConfig;
-import org.firstinspires.ftc.teamcode.alexp.config.OuttakeConfig;
+import org.firstinspires.ftc.teamcode.config.HardwareMapConfig;
+import org.firstinspires.ftc.teamcode.config.OuttakeConfig;
 
 /**
  * The shooter flywheel.

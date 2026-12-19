@@ -1,4 +1,6 @@
-package org.firstinspires.ftc.teamcode.alexp;
+package org.firstinspires.ftc.teamcode.opmodes.teleop;
+
+import org.firstinspires.ftc.teamcode.field.PoseStorage;
 
 import com.pedropathing.controllers.Controller;
 import com.pedropathing.drivetrain.DrivePowers;
@@ -9,9 +11,9 @@ import com.pedropathing.math.Vector2D;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Intake;
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Outtake;
-import org.firstinspires.ftc.teamcode.alexp.subsystems.Transfer;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Outtake;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 /**
