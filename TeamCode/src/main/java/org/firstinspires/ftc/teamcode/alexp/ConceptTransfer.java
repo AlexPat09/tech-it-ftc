@@ -46,13 +46,12 @@ public class ConceptTransfer extends OpMode {
         // Transfer: X toggles on/off (once per press, holding does not flicker)
         transfer.drive(gamepad1.x, false);
 
-        // Shooter: A toggles, D-pad adjusts speed
-        outtake.drive(gamepad1.aWasPressed(), gamepad1.dpad_up, gamepad1.dpad_down);
+        // Shooter: A toggles, D-pad adjusts speed (each once per press)
+        outtake.drive(gamepad1.a, gamepad1.dpad_up, gamepad1.dpad_down);
 
         telemetry.addData("Intake", intake.intakeState);
         transfer.logTelemetry();
-        telemetry.addData("Shooter", outtake.outtakeState);
-        telemetry.addData("Shooter speed", "%.2f", outtake.get_speed());
+        outtake.logTelemetry();
         telemetry.update();
     }
 

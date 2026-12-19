@@ -68,6 +68,8 @@ public class AutoPath extends LinearOpMode {
 
             telemetry.update();
         }
+        // TeleOp starts from where this auto ended
+        PoseStorage.saveAutoEndPose(follower.pose());
     }
 
     public Path path1() {
