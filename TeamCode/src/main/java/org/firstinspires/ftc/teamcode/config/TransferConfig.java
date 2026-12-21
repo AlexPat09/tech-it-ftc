@@ -7,5 +7,5 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @Config
 public class TransferConfig {
     public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
-    public static double POWER = 1.0;
+    public static double POWER = 0.5;
 }

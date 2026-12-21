@@ -10,5 +10,5 @@ public final class FieldPoses {
     private FieldPoses() { }
 
     /** Aim mode turns the robot to face this point. */
-    public static final Pose BUCKET = new Pose(20, 20);
+    public static final Pose BUCKET = new Pose(0, 0);
 }

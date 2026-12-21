@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @Config
 public class IntakeConfig {
     public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
-    public static double POWER = 1.0;
+    public static double POWER = 0.5;
     /** With an intake sensor: a ball closer than this is in the intake. */
     public static double BALL_DISTANCE_CM = 5.0;
 }

@@ -7,4 +7,5 @@ import com.acmerobotics.dashboard.config.Config;
 public class DriveConfig {
     /** Aim mode: turn power per radian of heading error. */
     public static double AIM_P = 1.5;
+    public static double AIM_V = 0.3;
 }

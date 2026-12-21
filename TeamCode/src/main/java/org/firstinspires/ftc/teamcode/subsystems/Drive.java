@@ -16,19 +16,18 @@ import org.firstinspires.ftc.teamcode.field.FieldPoses;
  */
 public class Drive implements Subsystem {
     public enum Mode {
-        /** Sticks drive the robot. */
+        /** Joysticks drive the robot. */
         FREE,
-        /** As FREE, but the robot holds its position when the sticks are released. */
+        /** As FREE, but the robot holds its position when the joysticks are released. */
         HOLD,
-        /** As FREE, but the robot keeps facing {@link FieldPoses#BUCKET}; the turn stick is ignored. */
+        /** As FREE, but the robot keeps facing {@link FieldPoses#BUCKET}; the turn joystick is ignored. */
         AIM
     }
 
     public final Follower follower;
     private final Controller aimController = Controller.proportional(() -> DriveConfig.AIM_P);
     private Mode mode = Mode.FREE;
-    /** Heading the sticks treat as "forward". */
-    private double forwardHeading;
+    private double forwardHeading; /** Heading the joysticks treat as "forward". */
 
     public Drive(Follower follower, Pose startPose) {
         this.follower = follower;
