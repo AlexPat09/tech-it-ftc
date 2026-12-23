@@ -5,6 +5,8 @@ import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.math.Pose;
+import com.pedropathing.math.Vector2D;
+import com.pedropathing.utils.Angle;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.config.DriveConfig;
@@ -25,7 +27,6 @@ public class Drive implements Subsystem {
     }
 
     public final Follower follower;
-    private final Controller aimController = Controller.proportional(() -> DriveConfig.AIM_P);
     private Mode mode = Mode.FREE;
     private double forwardHeading; /** Heading the joysticks treat as "forward". */
 
@@ -47,8 +48,32 @@ public class Drive implements Subsystem {
                 ManualDrive.driveOrHold(follower, powers);
                 break;
             case AIM:
-                follower.manual(ManualDrive.headingLock(follower, aimController, powers, headingTo(FieldPoses.BUCKET)));
+                Vector2D velocity = follower.velocity().toVector2D();
+
+                double rawDist = Math.hypot(FieldPoses.BUCKET.x() - pose.x(), FieldPoses.BUCKET.y() - pose.y());
+                double projectileSpeed = 250.0;
+                double timeOfFlight = rawDist / projectileSpeed;
+
+                Pose virtualTarget = new Pose(
+                        FieldPoses.BUCKET.x() - (velocity.x() * timeOfFlight),
+                        FieldPoses.BUCKET.y() - (velocity.y() * timeOfFlight)
+                );
+
+                double dx = virtualTarget.x() - pose.x();
+                double dy = virtualTarget.y() - pose.y();
+                double distSq = Math.max(dx * dx + dy * dy, 1.0);
+                double omegaFF = (dx * velocity.y() - dy * velocity.x()) / distSq;
+
+                double targetHeading = headingTo(virtualTarget);
+                double error = Angle.normalizeSigned(targetHeading - pose.heading());
+
+                Controller aimController = Controller.pid(DriveConfig.AIM_P, DriveConfig.AIM_I, DriveConfig.AIM_D);
+                double autoTurn = aimController.calculate(targetHeading,error) - (DriveConfig.AIM_V * omegaFF);
+
+                powers = ManualDrive.fieldCentric(forward, left, autoTurn, pose.heading(), -forwardHeading);
+                follower.manual(powers);
                 break;
+
             default:
                 follower.manual(powers);
                 break;

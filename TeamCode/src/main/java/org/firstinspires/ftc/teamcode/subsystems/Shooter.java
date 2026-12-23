@@ -27,7 +27,6 @@ public class Shooter implements Subsystem {
     private double measuredVelocity;
     /** The velocity last sent to the hub, or NaN while in plain power mode. */
     private double commandedVelocity = Double.NaN;
-
     public Shooter(HardwareMap hardwareMap) {
         motor = hardwareMap.get(DcMotorEx.class, HardwareNames.SHOOTER_MOTOR);
         motor.setDirection(ShooterConfig.DIRECTION);

@@ -1,11 +1,10 @@
 package org.firstinspires.ftc.teamcode.config;
 
 import com.acmerobotics.dashboard.config.Config;
-
-/** Non-final fields can be changed live from FTC Dashboard. */
 @Config
 public class DriveConfig {
-    /** Aim mode: turn power per radian of heading error. */
-    public static double AIM_P = 1.5;
-    public static double AIM_V = 0.3;
+    public static double AIM_P = 1.6;
+    public static double AIM_I = 0;
+    public static double AIM_D = 0.08;
+    public static double AIM_V = 0.25;
 }
