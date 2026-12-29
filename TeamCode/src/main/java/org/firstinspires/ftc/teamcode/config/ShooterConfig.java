@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 @Config
 public class ShooterConfig {
     // REVERSE with positive speed spins the flywheel the same way FORWARD with negated power did.
-    public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.REVERSE;
+    public static final DcMotorSimple.Direction DIRECTION = DcMotorSimple.Direction.FORWARD;
 
     /** Flywheel speed at the start of an OpMode, as a fraction (0..1) of the motor's top speed. */
     public static double START_SPEED = 0.5;
@@ -23,5 +23,5 @@ public class ShooterConfig {
     public static boolean USE_VELOCITY_CONTROL = true;
 
     /** atSpeed() is true when the flywheel is within this fraction of its target velocity. */
-    public static double AT_SPEED_TOLERANCE = 0.01;
+    public static double AT_SPEED_TOLERANCE = 0.02;
 }

@@ -28,7 +28,7 @@ public class MechanismControls {
     public void update(Intake intake, Transfer transfer, Shooter shooter) {
         if (gamepad.leftBumperWasPressed()) intake.toggle(Intake.State.IN);
         if (gamepad.rightBumperWasPressed()) intake.toggle(Intake.State.OUT);
-        if (gamepad.x) {transfer.setState(Transfer.State.FEED);} else {transfer.stop();}
+        if (gamepad.xWasPressed()) transfer.transferOnce();
         if (gamepad.aWasPressed()) shooter.toggle();
         if (gamepad.dpadUpWasPressed()) shooter.changeSpeed(ShooterConfig.SPEED_STEP);
         if (gamepad.dpadDownWasPressed()) shooter.changeSpeed(-ShooterConfig.SPEED_STEP);

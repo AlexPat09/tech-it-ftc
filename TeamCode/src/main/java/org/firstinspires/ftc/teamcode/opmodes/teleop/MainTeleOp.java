@@ -18,6 +18,7 @@ public class MainTeleOp extends OpMode {
 
     @Override
     public void init() {
+        telemetry.setMsTransmissionInterval(11);
         Pose autoEndPose = PoseStorage.autoEndPoseOr(null);
         robot = new Robot(hardwareMap, autoEndPose != null ? autoEndPose : new Pose(0, 0, 0));
         driver = new DriverControls(gamepad1);

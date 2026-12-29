@@ -77,7 +77,6 @@ public class Shooter implements Subsystem {
         return measuredVelocity;
     }
 
-    /** True once the flywheel is within tolerance of its target: safe to feed a ball. */
     public boolean atSpeed() {
         if (state != State.SPINNING) return false;
         if (!ShooterConfig.USE_VELOCITY_CONTROL) return true;  // nothing to compare against

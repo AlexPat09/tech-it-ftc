@@ -1,7 +1,9 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.config.HardwareNames;
@@ -19,27 +21,31 @@ public class Transfer implements Subsystem {
         }
     }
 
-    private final DcMotor motor;
+    private final DcMotorEx motor;
     private State state = State.OFF;
+    private int encoderTicksPerRevolution = 28;
+    private int gearRatio = 5;
 
     public Transfer(HardwareMap hardwareMap) {
-        motor = hardwareMap.get(DcMotor.class, HardwareNames.TRANSFER_MOTOR);
+        motor = hardwareMap.get(DcMotorEx.class, HardwareNames.TRANSFER_MOTOR);
         motor.setDirection(TransferConfig.DIRECTION);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         motor.setPower(0);
+        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
     }
 
     public void setState(State state) {
         this.state = state;
     }
 
-    /** Switches to {@code target}, or OFF if already there. */
-    public void toggle(State target) {
-        state = state == target ? State.OFF : target;
-    }
-
     public State getState() {
         return state;
+    }
+
+    public void transferOnce() {
+        motor.setTargetPosition(motor.getCurrentPosition() + encoderTicksPerRevolution*gearRatio*2);
+        motor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        setState(State.FEED);
     }
 
     @Override
